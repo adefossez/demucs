@@ -23,6 +23,8 @@ test_eval:
 	$(RUN) python -m demucs -n demucs_unittest --segment 8 test.mp3
 	$(RUN) python -m demucs.api -n demucs_unittest --segment 8 test.mp3
 	$(RUN) python -m demucs --list-models
+	$(RUN) python -m demucs -n demucs_unittest --fast test.mp3
+	$(RUN) python -m unittest tools.test_fast
 
 tests/musdb:
 	test -e tests || mkdir tests

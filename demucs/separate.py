@@ -101,6 +101,15 @@ def get_parser():
                         type=int,
                         help="Number of jobs. This can increase memory usage but will "
                              "be much faster when multiple cores are available.")
+    parser.add_argument("--fast", action="store_true",
+                        help="Fast GPU inference for HTDemucs models (batched segments, CUDA "
+                        "graphs, Triton kernels). Needs a CUDA GPU and Triton, falls back to the "
+                        "standard path with a warning otherwise. See docs/fast.md.")
+    parser.add_argument("--fast-precision", choices=["fp16", "fp32"], default="fp16",
+                        help="Arithmetic of --fast: fp16 (default, fastest) or fp32 (the "
+                        "model's own arithmetic).")
+    parser.add_argument("--fast-max-vram", type=float,
+                        help="GPU memory budget of --fast in GiB (default: what is free).")
 
     return parser
 
@@ -128,7 +137,10 @@ def main(opts=None):
                               overlap=args.overlap,
                               progress=True,
                               jobs=args.jobs,
-                              segment=args.segment)
+                              segment=args.segment,
+                              fast=args.fast,
+                              fast_precision=args.fast_precision,
+                              fast_max_vram=args.fast_max_vram)
     except ModelLoadingError as error:
         fatal(error.args[0])
 

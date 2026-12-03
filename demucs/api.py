@@ -20,6 +20,7 @@ Examples
 See the end of this module (if __name__ == "__main__")
 """
 
+import functools
 import subprocess
 
 import sphn
@@ -64,6 +65,9 @@ class Separator:
         progress: bool = False,
         callback: Optional[Callable[[dict], None]] = None,
         callback_arg: Optional[dict] = None,
+        fast: bool = False,
+        fast_precision: str = "fp16",
+        fast_max_vram: Optional[float] = None,
     ):
         """
         `class Separator`
@@ -113,13 +117,22 @@ class Separator:
         - `state`: Could be `"start"` or `"end"`.
         - `audio_length`: Length of the audio (in "frame" of the tensor).
         - `models`: Count of submodels in the model.
+
+        Fast inference
+        --------------
+        fast: If true, use the fast GPU inference path for HTDemucs models \
+            (`demucs.fast.apply_model_fast`, see docs/fast.md). It needs a CUDA GPU and Triton, \
+            and falls back to the standard path with a warning otherwise.
+        fast_precision: "fp16" (default) or "fp32", the arithmetic of the fast path.
+        fast_max_vram: GPU memory budget of the fast path in GiB (default: what is free).
         """
         self._name = model
         self._repo = repo
         self._load_model()
         self.update_parameter(device=device, shifts=shifts, overlap=overlap, split=split,
                               segment=segment, jobs=jobs, progress=progress, callback=callback,
-                              callback_arg=callback_arg)
+                              callback_arg=callback_arg, fast=fast, fast_precision=fast_precision,
+                              fast_max_vram=fast_max_vram)
 
     def update_parameter(
         self,
@@ -134,6 +147,9 @@ class Separator:
             Union[Callable[[dict], None], _NotProvided]
         ] = NotProvided,
         callback_arg: Optional[Union[dict, _NotProvided]] = NotProvided,
+        fast: Union[bool, _NotProvided] = NotProvided,
+        fast_precision: Union[str, _NotProvided] = NotProvided,
+        fast_max_vram: Optional[Union[float, _NotProvided]] = NotProvided,
     ):
         """
         Update the parameters of separation.
@@ -180,6 +196,14 @@ class Separator:
         - `state`: Could be `"start"` or `"end"`.
         - `audio_length`: Length of the audio (in "frame" of the tensor).
         - `models`: Count of submodels in the model.
+
+        Fast inference
+        --------------
+        fast: If true, use the fast GPU inference path for HTDemucs models \
+            (`demucs.fast.apply_model_fast`, see docs/fast.md). It needs a CUDA GPU and Triton, \
+            and falls back to the standard path with a warning otherwise.
+        fast_precision: "fp16" (default) or "fp32", the arithmetic of the fast path.
+        fast_max_vram: GPU memory budget of the fast path in GiB (default: what is free).
         """
         if not isinstance(device, _NotProvided):
             self._device = device
@@ -199,6 +223,12 @@ class Separator:
             self._callback = callback
         if not isinstance(callback_arg, _NotProvided):
             self._callback_arg = callback_arg
+        if not isinstance(fast, _NotProvided):
+            self._fast = fast
+        if not isinstance(fast_precision, _NotProvided):
+            self._fast_precision = fast_precision
+        if not isinstance(fast_max_vram, _NotProvided):
+            self._fast_max_vram = fast_max_vram
 
     def _load_model(self):
         self._model = get_model(name=self._name, repo=self._repo)
@@ -269,7 +299,12 @@ class Separator:
         ref = wav.mean(0)
         mean = ref.mean()
         std = ref.std() + 1e-8
-        out = apply_model(
+        apply_fn: Callable[..., th.Tensor] = apply_model
+        if self._fast:
+            from .fast import apply_model_fast
+            apply_fn = functools.partial(apply_model_fast, precision=self._fast_precision,
+                                         max_vram=self._fast_max_vram)
+        out = apply_fn(
                 self._model,
                 ((wav - mean) / std)[None],
                 segment=self._segment,
@@ -359,7 +394,10 @@ if __name__ == "__main__":
         split=args.split,
         segment=args.segment,
         jobs=args.jobs,
-        callback=print
+        callback=print,
+        fast=args.fast,
+        fast_precision=args.fast_precision,
+        fast_max_vram=args.fast_max_vram,
     )
     out = args.out / args.name
     out.mkdir(parents=True, exist_ok=True)

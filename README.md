@@ -271,6 +271,10 @@ If you want to use GPU acceleration, you will need at least 3GB of RAM on your G
 
 If you do not have enough memory on your GPU, simply add `-d cpu` to the command line to use the CPU. With Demucs, processing time should be roughly equal to 1.5 times the duration of the track.
 
+### Fast inference on NVIDIA GPUs
+
+With an NVIDIA GPU, add `--fast` to separate with the Hybrid Transformer models (`htdemucs`, `htdemucs_ft`, `htdemucs_6s`) about 10 times faster: with `htdemucs` on an RTX 3090, the separation of an hour of music takes 6.4 seconds instead of 69 (not counting decoding and writing the files). It runs all segments of a track in batches through a CUDA-graph replay of the model, with fused [Triton](https://github.com/triton-lang/triton) kernels in FP16 (`--fast-precision fp32` keeps the model's FP32 arithmetic). The segments, shifts and overlap are the same as without `--fast`, and the stems differ from the standard ones by much less than two standard runs with different random shifts do. The first run compiles the kernels (about 6 minutes, cached on disk afterwards). Without a CUDA GPU or Triton, or for other models, it prints a warning and separates as usual. Details, measurements and the Python API (`Separator(fast=True)`, `demucs.fast.apply_model_fast`) are in [docs/fast.md](docs/fast.md).
+
 ## Calling from another Python program
 
 The main function provides an `opt` parameter as a simple API. You can just pass the parsed command line as this parameter: 

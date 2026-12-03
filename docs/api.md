@@ -89,6 +89,14 @@ Progress information contains several keys (These keys will always exist):
 - `audio_length`: Length of the audio (in "frame" of the tensor).
 - `models`: Count of submodels in the model.
 
+##### Fast inference
+
+fast: If true, use the fast GPU inference path for HTDemucs models (`demucs.fast.apply_model_fast`, see [fast.md](fast.md)). It needs a CUDA GPU and Triton, and falls back to the standard path with a warning otherwise. Default is False.
+
+fast_precision: `"fp16"` (default) or `"fp32"`, the arithmetic of the fast path.
+
+fast_max_vram: GPU memory budget of the fast path in GiB. Default is the memory free on the GPU.
+
 #### `property samplerate`
 
 A read-only property saving sample rate of the model requires. Will raise a warning if the model is not loaded and return the default value.
@@ -136,6 +144,14 @@ Progress information contains several keys (These keys will always exist):
 - `state`: Could be `"start"` or `"end"`.
 - `audio_length`: Length of the audio (in "frame" of the tensor).
 - `models`: Count of submodels in the model.
+
+##### Fast inference
+
+fast: If true, use the fast GPU inference path for HTDemucs models (`demucs.fast.apply_model_fast`, see [fast.md](fast.md)). It needs a CUDA GPU and Triton, and falls back to the standard path with a warning otherwise. Default is False.
+
+fast_precision: `"fp16"` (default) or `"fp32"`, the arithmetic of the fast path.
+
+fast_max_vram: GPU memory budget of the fast path in GiB. Default is the memory free on the GPU.
 
 #### `method separate_tensor()`
 
